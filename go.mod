@@ -2,7 +2,13 @@ module github.com/forcemeter/magicprobe
 
 go 1.18
 
-require github.com/gogf/gf/v2 v2.7.1
+require (
+	github.com/dhowden/tag v0.0.0-20230630033851-978a0926ee25
+	github.com/gogf/gf/v2 v2.7.1
+	github.com/h2non/filetype v1.1.3
+	github.com/rwcarlsen/goexif v0.0.0-20190401172101-9e8deecbddbd
+	golang.org/x/image v0.15.0
+)
 
 require (
 	github.com/BurntSushi/toml v1.3.2 // indirect
