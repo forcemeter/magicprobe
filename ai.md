@@ -25,6 +25,8 @@
 - 使用库：
   - [`github.com/dhowden/tag`](https://github.com/dhowden/tag)（音频标签解析）
   - [`github.com/rwcarlsen/goexif`](https://github.com/rwcarlsen/goexif)（图片 EXIF）
+  - 如果有其它库，可以使用，要求控制内存和流量
+  - 如果没有请编写代码实现，要求控制内存和流量
 - 若信息缺失，字段可为空。
 
 ### 3️⃣ 远程 URL 支持
@@ -84,7 +86,7 @@ req, _ := http.NewRequest("GET", url, nil)
 req.Header.Set("Range", "bytes=0-4095")
 resp, _ := http.DefaultClient.Do(req)
 defer resp.Body.Close()
-``
+```
 
 音频元信息提取
 
@@ -131,5 +133,13 @@ JPEG 的宽高可从 SOF 段（Start of Frame）中读取，仅需文件头部�
 ### 测试资源
 
 1. https://www.baidu.com/img/PCtm_d9c8750bed0b3c7d089fa7d55720d6cf.png
-2. https://xmt-v2.bj.bcebos.com/xmt-media-center/82c6db53f000202.gif
-3. https://xmt-v2.bj.bcebos.com/3302bc4b0850facd1969e965d44d7e3e-1920-1080-2000-25.000000-h264-aac.mp4
+2. https://img.alicdn.com/imgextra/i4/O1CN01UgtuFS1kDkm9YugNQ_!!6000000004650-1-tps-1248-1260.gif
+3. https://cloud.video.taobao.com/vod/DxP-AhmiOBdT03YPIc2qWWL9aDkt2e3ut0TDdahsU7Y.mp4
+4. /Users/shuhai/Downloads/wallpaper.jpeg
+5. /Users/shuhai/Downloads/media.avi
+6. /Users/shuhai/Downloads/media.flv
+7. /Users/shuhai/Downloads/media.m4v
+8. /Users/shuhai/Downloads/media.mov
+9. /Users/shuhai/Downloads/media.mp4
+10. /Users/shuhai/Downloads/media.mpeg
+11. /Users/shuhai/Downloads/media.webm
