@@ -1,3 +1,7 @@
+#!/bin/env sh
+
+go build -o magicprobe main.go
+
 for file in ~/Downloads/media.*; do
     if [ -f "$file" ]; then
         echo "Processing $file"
@@ -13,3 +17,11 @@ for url in $urls; do
     echo "Processing $url"
     ./magicprobe detect --url $url --json
 done
+
+curl --request POST \
+  --url http://127.0.0.1:8000/detector/upload \
+  --form "file=@/Users/shuhai/Downloads/media.jpeg"
+
+curl --request POST \
+  --url http://127.0.0.1:8000/detector/upload \
+  --form "file=@/Users/shuhai/Downloads/media.m4v"

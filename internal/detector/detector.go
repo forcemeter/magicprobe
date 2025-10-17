@@ -32,13 +32,25 @@ type Result struct {
 
 // Detector 文件探测器
 type Detector struct {
-	maxBytes int64
+	typeCheckBytes int64 // 类型识别字节数（第一阶段）
+	pngBytes       int64 // PNG 图片总读取量
+	gifBytes       int64 // GIF 图片总读取量
+	webpBytes      int64 // WebP 图片总读取量
+	jpegBytes      int64 // JPEG 图片总读取量
+	videoBytes     int64 // 视频总读取量
+	audioBytes     int64 // 音频总读取量
 }
 
 // NewDetector 创建探测器
 func NewDetector() *Detector {
 	return &Detector{
-		maxBytes: 65536, // 默认读取 64KB，以便读取更多 MP4 元数据
+		typeCheckBytes: 64,    // 第一阶段：仅 64 字节识别类型
+		pngBytes:       64,    // PNG: 64 字节足够（包含 IHDR chunk）
+		gifBytes:       64,    // GIF: 64 字节足够（包含尺寸信息）
+		webpBytes:      64,    // WebP: 64 字节足够（包含 VP8/VP8L header）
+		jpegBytes:      2048,  // JPEG: 需要 2KB 扫描到 SOF 标记
+		videoBytes:     65536, // 视频: 64KB 读取元数据
+		audioBytes:     16384, // 音频: 16KB
 	}
 }
 
@@ -50,27 +62,48 @@ func (d *Detector) DetectFile(path string) (*Result, error) {
 	}
 	defer f.Close()
 
-	// 读取文件头
-	head := make([]byte, d.maxBytes)
-	n, err := f.Read(head)
+	// 第一阶段：只读取 64 字节用于类型识别
+	typeCheckData := make([]byte, d.typeCheckBytes)
+	n, err := f.Read(typeCheckData)
 	if err != nil && err != io.EOF {
 		return nil, fmt.Errorf("读取文件失败: %w", err)
 	}
-	head = head[:n]
-
-	// 重置文件指针
-	_, err = f.Seek(0, 0)
-	if err != nil {
-		return nil, fmt.Errorf("重置文件指针失败: %w", err)
-	}
+	typeCheckData = typeCheckData[:n]
 
 	result := &Result{
 		Source: path,
 	}
 
 	// 识别文件类型
-	if err := d.detectType(head, result); err != nil {
+	if err := d.detectType(typeCheckData, result); err != nil {
 		return nil, err
+	}
+
+	// 第二阶段：根据文件类型决定是否需要读取更多数据
+	var head []byte
+	maxBytes := d.getMaxBytesForType(result.Type)
+
+	if int64(len(typeCheckData)) >= maxBytes {
+		// 64 字节已经足够（PNG/GIF/WebP）
+		head = typeCheckData
+	} else {
+		// 需要读取更多数据（JPEG/视频/音频）
+		head = make([]byte, maxBytes)
+		_, err = f.Seek(0, 0)
+		if err != nil {
+			return nil, fmt.Errorf("重置文件指针失败: %w", err)
+		}
+		n, err = f.Read(head)
+		if err != nil && err != io.EOF {
+			return nil, fmt.Errorf("读取文件失败: %w", err)
+		}
+		head = head[:n]
+	}
+
+	// 重置文件指针
+	_, err = f.Seek(0, 0)
+	if err != nil {
+		return nil, fmt.Errorf("重置文件指针失败: %w", err)
 	}
 
 	// 提取元数据
@@ -88,7 +121,7 @@ func (d *Detector) DetectFile(path string) (*Result, error) {
 	if needsTailFetch {
 		// 获取文件大小
 		fileInfo, err := f.Stat()
-		if err == nil && fileInfo.Size() > int64(d.maxBytes) {
+		if err == nil && fileInfo.Size() > int64(maxBytes) {
 			// 读取文件尾部数据
 			tailSize := int64(262144) // 256KB
 			if fileInfo.Size() < tailSize {
@@ -131,33 +164,35 @@ func (d *Detector) DetectURL(url string) (*Result, error) {
 		Timeout: 30 * time.Second,
 	}
 
-	// 创建 Range 请求读取文件头
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return nil, fmt.Errorf("创建请求失败: %w", err)
-	}
-	req.Header.Set("Range", fmt.Sprintf("bytes=0-%d", d.maxBytes-1))
-
-	// 发送请求
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("请求失败: %w", err)
-	}
-	defer resp.Body.Close()
-
-	// 读取响应数据
-	head, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("读取响应失败: %w", err)
-	}
-
 	result := &Result{
 		Source: url,
 	}
 
-	// 识别文件类型
-	if err := d.detectType(head, result); err != nil {
+	// 第一阶段：只读取 64 字节识别文件类型
+	typeCheckData, err := d.fetchRangeData(url, client, 0, d.typeCheckBytes-1)
+	if err != nil {
 		return nil, err
+	}
+
+	// 识别文件类型
+	if err := d.detectType(typeCheckData, result); err != nil {
+		return nil, err
+	}
+
+	// 第二阶段：根据文件类型决定是否需要读取更多数据
+	var head []byte
+	maxBytes := d.getMaxBytesForType(result.Type)
+
+	if int64(len(typeCheckData)) >= maxBytes {
+		// 64 字节已经足够（PNG/GIF/WebP）
+		head = typeCheckData
+	} else {
+		// 需要读取更多数据（JPEG 2KB / 视频 64KB / 音频 16KB）
+		head, err = d.fetchRangeData(url, client, 0, maxBytes-1)
+		if err != nil {
+			// 如果读取失败，使用已有的类型检查数据
+			head = typeCheckData
+		}
 	}
 
 	// 提取元数据
@@ -195,6 +230,53 @@ func (d *Detector) DetectURL(url string) (*Result, error) {
 	}
 
 	return result, nil
+}
+
+// getMaxBytesForType 根据文件类型返回需要读取的最大字节数
+func (d *Detector) getMaxBytesForType(mimeType string) int64 {
+	// 针对不同图片类型返回精确的字节数
+	switch mimeType {
+	case "image/png":
+		return d.pngBytes // 64 字节
+	case "image/gif":
+		return d.gifBytes // 64 字节
+	case "image/webp":
+		return d.webpBytes // 64 字节
+	case "image/jpeg":
+		return d.jpegBytes // 2KB (需要扫描 SOF)
+	}
+
+	// 其他类型按大类判断
+	if isAudio(mimeType) {
+		return d.audioBytes // 16KB
+	} else if isVideo(mimeType) {
+		return d.videoBytes // 64KB
+	}
+
+	// 未知类型只需要类型检查的字节数
+	return d.typeCheckBytes // 64 字节
+}
+
+// fetchRangeData 使用 HTTP Range 请求获取指定范围的数据
+func (d *Detector) fetchRangeData(url string, client *http.Client, start, end int64) ([]byte, error) {
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("创建请求失败: %w", err)
+	}
+	req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end))
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("请求失败: %w", err)
+	}
+	defer resp.Body.Close()
+
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("读取响应失败: %w", err)
+	}
+
+	return data, nil
 }
 
 // fetchTailData 获取文件尾部数据

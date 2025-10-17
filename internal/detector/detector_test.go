@@ -246,8 +246,26 @@ func TestNewDetector(t *testing.T) {
 	if d == nil {
 		t.Fatal("NewDetector() returned nil")
 	}
-	if d.maxBytes != 65536 {
-		t.Errorf("maxBytes = %v, want 65536", d.maxBytes)
+	if d.typeCheckBytes != 64 {
+		t.Errorf("typeCheckBytes = %v, want 64", d.typeCheckBytes)
+	}
+	if d.pngBytes != 64 {
+		t.Errorf("pngBytes = %v, want 64", d.pngBytes)
+	}
+	if d.gifBytes != 64 {
+		t.Errorf("gifBytes = %v, want 64", d.gifBytes)
+	}
+	if d.webpBytes != 64 {
+		t.Errorf("webpBytes = %v, want 64", d.webpBytes)
+	}
+	if d.jpegBytes != 2048 {
+		t.Errorf("jpegBytes = %v, want 2048", d.jpegBytes)
+	}
+	if d.videoBytes != 65536 {
+		t.Errorf("videoBytes = %v, want 65536", d.videoBytes)
+	}
+	if d.audioBytes != 16384 {
+		t.Errorf("audioBytes = %v, want 16384", d.audioBytes)
 	}
 }
 
