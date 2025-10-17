@@ -19,6 +19,13 @@ for url in $urls; do
 done
 
 curl --request POST \
+  --url http://127.0.0.1:8000/detector/detect \
+  --header 'Content-Type: application/json' \
+  --data '{
+	"url": "https://content-management-files.canva.cn/473d8bb6-a4d2-46e4-8a42-f1501f7fb120/canva_brand_video.mp4"
+}'
+
+curl --request POST \
   --url http://127.0.0.1:8000/detector/upload \
   --form "file=@/Users/shuhai/Downloads/media.jpeg"
 

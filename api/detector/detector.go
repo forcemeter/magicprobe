@@ -21,6 +21,8 @@ type DetectRes struct {
 	Duration float64 `json:"duration,omitempty" dc:"视频/音频时长（秒）"`
 	Codec    string  `json:"codec,omitempty" dc:"编码格式"`
 	Bitrate  int     `json:"bitrate,omitempty" dc:"比特率"`
+	TimeUse  int64   `json:"time_use,omitempty" dc:"耗时（毫秒）"`
+	MemUse   int64   `json:"mem_use,omitempty" dc:"内存占用（KB）"`
 }
 
 // DetectUploadReq 探测请求（通过文件上传）

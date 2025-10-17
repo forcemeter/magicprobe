@@ -159,6 +159,12 @@ func TestDetectFile(t *testing.T) {
 	if result.Type != "image/png" {
 		t.Errorf("Type = %v, want image/png", result.Type)
 	}
+
+	// 验证性能指标
+	if result.TimeUse < 0 {
+		t.Errorf("TimeUse = %v, should be non-negative", result.TimeUse)
+	}
+	t.Logf("Performance: TimeUse=%d, MemUse=%d", result.TimeUse, result.MemUse)
 }
 
 // TestDetectFile_NotExist 测试不存在的文件
@@ -200,6 +206,12 @@ func TestDetectURL(t *testing.T) {
 	if result.Type != "image/jpeg" {
 		t.Errorf("Type = %v, want image/jpeg", result.Type)
 	}
+
+	// 验证性能指标
+	if result.TimeUse < 0 {
+		t.Errorf("TimeUse = %v, should be non-negative", result.TimeUse)
+	}
+	t.Logf("Performance: TimeUse=%d, MemUse=%d", result.TimeUse, result.MemUse)
 }
 
 // TestDetectURL_InvalidURL 测试无效的 URL

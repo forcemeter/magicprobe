@@ -112,6 +112,12 @@ var (
 				if result.Bitrate > 0 {
 					fmt.Printf("比特率: %d\n", result.Bitrate)
 				}
+				if result.TimeUse > 0 {
+					fmt.Printf("耗时: %d 毫秒\n", result.TimeUse)
+				}
+				if result.MemUse > 0 {
+					fmt.Printf("内存占用: %d KB\n", result.MemUse)
+				}
 			}
 
 			return nil

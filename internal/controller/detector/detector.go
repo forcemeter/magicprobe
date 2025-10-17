@@ -62,6 +62,8 @@ func (c *Controller) Detect(ctx context.Context, req *detector.DetectReq) (res *
 		Duration: result.Duration,
 		Codec:    result.Codec,
 		Bitrate:  result.Bitrate,
+		TimeUse:  result.TimeUse,
+		MemUse:   result.MemUse,
 	}
 
 	return res, nil
@@ -127,6 +129,8 @@ func (c *Controller) DetectUpload(ctx context.Context, req *detector.DetectUploa
 		Duration: result.Duration,
 		Codec:    result.Codec,
 		Bitrate:  result.Bitrate,
+		TimeUse:  result.TimeUse,
+		MemUse:   result.MemUse,
 	}
 
 	return res, nil

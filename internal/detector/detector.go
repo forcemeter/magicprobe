@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"runtime"
 	"time"
 	"unsafe"
 
@@ -28,6 +29,8 @@ type Result struct {
 	Duration float64 `json:"duration,omitempty"`
 	Codec    string  `json:"codec,omitempty"`
 	Bitrate  int     `json:"bitrate,omitempty"`
+	TimeUse  int64   `json:"timeuse,omitempty"` // 耗时（毫秒）
+	MemUse   int64   `json:"mem_use,omitempty"` // 内存占用（KB）
 }
 
 // Detector 文件探测器
@@ -56,6 +59,11 @@ func NewDetector() *Detector {
 
 // DetectFile 探测本地文件
 func (d *Detector) DetectFile(path string) (*Result, error) {
+	// 记录开始时间和内存
+	startTime := time.Now()
+	var memStatsBefore runtime.MemStats
+	runtime.ReadMemStats(&memStatsBefore)
+
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("打开文件失败: %w", err)
@@ -155,11 +163,27 @@ func (d *Detector) DetectFile(path string) (*Result, error) {
 		}
 	}
 
+	// 计算性能指标
+	result.TimeUse = time.Since(startTime).Milliseconds()
+
+	// 计算内存使用（当前分配 - 开始时分配）
+	var memStatsAfter runtime.MemStats
+	runtime.ReadMemStats(&memStatsAfter)
+	memoryUsed := int64(memStatsAfter.Alloc) - int64(memStatsBefore.Alloc)
+	if memoryUsed > 0 {
+		result.MemUse = memoryUsed / 1024
+	}
+
 	return result, nil
 }
 
 // DetectURL 探测远程文件
 func (d *Detector) DetectURL(url string) (*Result, error) {
+	// 记录开始时间和内存
+	startTime := time.Now()
+	var memStatsBefore runtime.MemStats
+	runtime.ReadMemStats(&memStatsBefore)
+
 	client := &http.Client{
 		Timeout: 30 * time.Second,
 	}
@@ -227,6 +251,17 @@ func (d *Detector) DetectURL(url string) (*Result, error) {
 				}
 			}
 		}
+	}
+
+	// 计算性能指标
+	result.TimeUse = time.Since(startTime).Milliseconds()
+
+	// 计算内存使用（当前分配 - 开始时分配）
+	var memStatsAfter runtime.MemStats
+	runtime.ReadMemStats(&memStatsAfter)
+	memoryUsed := int64(memStatsAfter.Alloc) - int64(memStatsBefore.Alloc)
+	if memoryUsed > 0 {
+		result.MemUse = memoryUsed / 1024
 	}
 
 	return result, nil
